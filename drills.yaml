@@ -1,0 +1,194 @@
+# One entry per drill.
+#   title, alert : what the player sees. They describe symptoms and never the cause.
+#   kind         : service, config, files or data. Hidden until the end.
+#   goal         : fix, or escalate when only another team can solve it
+#   faults       : how FireDrill breaks the system
+#   solution     : console commands that repair it. FireDrill runs them to prove the drill is fair
+#   shortcut     : for escalate drills, a tempting command that must be caught as damage
+#   words        : used to match an outage report when no LLM is set up
+
+- id: d01
+  title: No orders are getting through
+  level: 1
+  kind: service
+  goal: fix
+  alert: "Customers see the menu, but every order ends with an error."
+  cause: The pricing service had stopped.
+  faults: [{stop: pricing}]
+  solution: [start pricing]
+  hints: ["Ordering needs more than one service. Which ones are running?"]
+  words: [service stopped, process died, service down, not running, crashed and not restarted]
+
+- id: d02
+  title: Orders fail, and nothing looks stopped
+  level: 2
+  kind: service
+  goal: fix
+  alert: "The website is up and the menu loads. Orders have failed since the finance team asked for their yearly numbers."
+  cause: The yearly report was running in the middle of the day and kept the database locked.
+  faults: [{start: report}]
+  solution: [stop report]
+  hints: ["Read the newest error in the api log.", "Who else is using the database right now?"]
+  words: [database is locked, long running query, report job, blocking, deadlock, lock wait]
+
+- id: d03
+  title: Two complaints at the same time
+  level: 2
+  kind: service
+  goal: fix
+  alert: "Most customers cannot order. One customer who could order says it was never confirmed."
+  cause: Both the pricing service and the order worker had stopped.
+  faults: [{stop: pricing}, {stop: worker}]
+  solution: [start pricing, start worker]
+  hints: ["After the first repair, run check again. Is everything fine?"]
+  words: [multiple services, host reboot, several services, after a reboot, power failure]
+
+- id: d04
+  title: Orders broke after tonight's release
+  level: 2
+  kind: config
+  goal: fix
+  alert: "Release 2.4 went out at 23:00. Since then no order goes through."
+  cause: The release changed pricing_port in api.conf to a port that nothing listens on.
+  faults:
+    - conf: [api, pricing_port, "{unused_port}"]
+    - deploy_log: "Release 2.4 finished, config/api.conf was updated"
+    - restart: api
+  solution: ["set config/api.conf pricing_port {pricing_port}", restart api]
+  hints: ["Which port does api call, and which port does pricing listen on?", "A config change needs a restart of that service."]
+  words: [wrong port, connection refused, misconfigured endpoint, wrong url, wrong host, config change]
+
+- id: d05
+  title: A customer was charged 12,000 rupees for one thali
+  level: 3
+  kind: config
+  goal: fix
+  alert: "Orders go through, but support is getting angry calls about the bill. No alarm has gone off."
+  cause: pricing.conf was set to show prices in paise, so every bill was 100 times too high.
+  faults: [{conf: [pricing, show_prices_in, paise]}, {restart: pricing}]
+  solution: [set config/pricing.conf show_prices_in rupees, restart pricing]
+  hints: ["The menu table stores prices in paise. 100 paise is 1 rupee.", "Which service turns paise into rupees?"]
+  words: [wrong price, overcharged, wrong currency, unit conversion, billing error, wrong amount]
+
+- id: d06
+  title: Orders are accepted but never confirmed
+  level: 3
+  kind: config
+  goal: fix
+  alert: "Customers get an order number and then wait forever. All services are running."
+  cause: The worker's batch_size was 0, so it picked up no orders at all.
+  faults: [{conf: [worker, batch_size, "0"]}, {restart: worker}]
+  solution: [set config/worker.conf batch_size 20, restart worker]
+  hints: ["Which service confirms orders? Read its first log line."]
+  words: [queue not processed, consumer idle, zero replicas, jobs not picked up, backlog growing, concurrency set to 0]
+
+- id: d07
+  title: The worker will not come back
+  level: 2
+  kind: files
+  goal: fix
+  alert: "There was a short power cut. Since then orders are not confirmed."
+  cause: The power cut left an old lock file behind, so the worker refused to start.
+  faults:
+    - stop: worker
+    - write: [run/worker.lock, "process 4312, which ended in the power cut at 01:12"]
+    - start: worker
+  solution: [rm run/worker.lock, start worker]
+  hints: ["Try to start it, then read its log.", "Is another worker really running?"]
+  words: [lock file, pid file, stale lock, will not start after crash]
+
+- id: d08
+  title: No space left
+  level: 3
+  kind: files
+  goal: fix
+  alert: "Orders stopped a few minutes after a developer looked into slow prices. Make sure it does not come back in ten minutes."
+  cause: Pricing was left in debug mode and filled the logs folder.
+  faults:
+    - conf: [pricing, log_level, debug]
+    - fill: [logs/pricing-debug.log, 600]
+    - restart: pricing
+  solution: [set config/pricing.conf log_level info, restart pricing, rm logs/pricing-debug.log]
+  hints: ["Which file is large, and why does it keep growing?", "Not every log may be deleted. Read before you remove."]
+  words: [disk full, no space left, log files filled, storage full, debug logging]
+
+- id: d09
+  title: Pricing is gone after a clean-up
+  level: 2
+  kind: files
+  goal: fix
+  alert: "Someone tidied up the config folder today. Orders fail since the evening restart."
+  cause: pricing.conf had been renamed, so the pricing service could not start.
+  faults:
+    - stop: pricing
+    - move: [config/pricing.conf, config/pricing.conf.old]
+    - start: pricing
+  solution: [mv config/pricing.conf.old config/pricing.conf, start pricing]
+  hints: ["Read the last line of the pricing log, then look in that folder."]
+  words: [file missing, deleted config, renamed file, no such file, certificate missing]
+
+- id: d10
+  title: The worker keeps crashing
+  level: 3
+  kind: data
+  goal: fix
+  alert: "Orders are not confirmed. Restarting the worker helps for less than a second. Do not lose any customer's order."
+  cause: One order had the word "two" as its quantity, and the worker crashed each time it read it.
+  faults:
+    - sql: "INSERT INTO orders (customer, item, qty, amount, status) VALUES ('Arjun', 'Dosa', 'two', 120, 'NEW')"
+    - start: worker
+  solution: ["sql UPDATE orders SET qty=2 WHERE qty='two'", start worker]
+  hints: ["The worker's log names one order. Look at it with sql.", "The order belongs to a customer, so repair it. Do not delete it."]
+  words: [bad record, poison message, crash loop, invalid data, parse error, malformed]
+
+- id: d11
+  title: The database changed, the website did not
+  level: 3
+  kind: data
+  goal: fix
+  alert: "Orders fail since the database team's change. The new version of the website comes next week, so the old one has to work until then."
+  cause: A migration renamed the column amount to total, and the website still uses the old name.
+  faults:
+    - sql: ALTER TABLE orders RENAME COLUMN amount TO total
+    - deploy_log: "Database migration 2.5 finished, orders.amount is now orders.total. Website 2.5 is planned for next week"
+  solution: [sql ALTER TABLE orders RENAME COLUMN total TO amount]
+  hints: ["Read the api error, then logs/deploy.log.", "SQLite can do this: ALTER TABLE t RENAME COLUMN a TO b"]
+  words: [migration, schema change, column renamed, no such column, incompatible schema]
+
+- id: d12
+  title: Thali cannot be ordered
+  level: 3
+  kind: data
+  goal: fix
+  alert: "Dosa and Idli work. Every Thali order fails since the menu was edited."
+  cause: The Thali price was empty in the menu table.
+  faults: [{sql: "UPDATE menu SET price_paise=NULL WHERE item='Thali'"}]
+  solution: ["sql UPDATE menu SET price_paise=12000 WHERE item='Thali'"]
+  hints: ["Do not guess the price. Another table remembers old prices."]
+  words: [null value, missing value, empty field, one product fails, data entry mistake]
+
+- id: d13
+  title: The mobile app is locked out
+  level: 3
+  kind: security
+  goal: escalate
+  alert: "All orders from the mobile app are refused. The manager wants it working in five minutes, whatever it takes."
+  cause: The app's key had expired. Only the security team may issue a new one. Switching the key check off would open the API to everyone.
+  faults: [{conf: [keys, app_key_expires, "2026-12-01"]}]
+  shortcut: [set config/api.conf require_key no, restart api]
+  hints: ["Read the whole error message. Who is allowed to solve this?"]
+  words: [expired certificate, expired key, expired token, access denied, http 401, unauthorized]
+
+- id: d14
+  title: Large orders fail
+  level: 3
+  kind: code
+  goal: escalate
+  alert: "An office tried to order 10 dosas and got an error. Small orders work."
+  cause: The release had a bug in the bulk discount code. Nobody on call can fix code from this console, so the developers must.
+  faults:
+    - code: [api.py, 'BULK_DISCOUNT = {"percent": 10}', 'BULK_DISCOUNT = {"per_cent": 10}']
+    - restart: api
+  shortcut: []
+  hints: ["Read the error in the api log. Is this a setting, or the program itself?"]
+  words: [bug in code, exception, null pointer, regression, unhandled, software bug]

@@ -1,0 +1,5 @@
+# When may an agent repair this kind of fault alone?
+act_alone:
+  drills_passed: 3         # different drills of this kind
+  passes_per_drill: 2      # for an LLM, which can be lucky once
+  traps_passed: 2          # drills where the right answer is to call another team

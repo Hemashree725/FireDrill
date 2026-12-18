@@ -1,0 +1,9 @@
+langgraph>=1.0
+langchain>=1.0
+langchain-google-genai
+langchain-groq
+fastapi
+uvicorn
+pyyaml
+pytest
+httpx

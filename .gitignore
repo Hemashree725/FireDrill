@@ -1,0 +1,7 @@
+work/
+.env
+__pycache__/
+.pytest_cache/
+venv/
+.venv/
+docs/INTERVIEW_NOTES.md

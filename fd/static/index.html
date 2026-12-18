@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireDrill</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='2' fill='%23c4161c'/><circle cx='8' cy='8' r='4' fill='white'/></svg>">
+<style>
+/* Colours and shapes follow fire-safety signs: red = raise the alarm, green = the safe way out, blue = must do */
+:root { --red:#c4161c; --red-dark:#8f0f14; --green:#00704a; --blue:#0b4f9e; --amber:#8a5a00; --wall:#e3e9ee; --sign:#fff; --ink:#16243a; --soft:#50607a; --line:#b9c5d1; --screen:#16243a;
+  --face:Bahnschrift,"DIN Alternate","Franklin Gothic Medium","Arial Narrow",Arial,sans-serif; --mono:Consolas,"Cascadia Mono",Menlo,monospace }
+* { box-sizing:border-box }
+body { margin:0; background:var(--wall); color:var(--ink); font:17px/1.5 var(--face) }
+h1,h2,h3,p { margin:0 } h2 { font-size:30px; line-height:1.15; font-weight:700 } h3 { font-size:19px }
+button,input,textarea { font:inherit; color:inherit } button { cursor:pointer }
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible { outline:3px solid var(--blue); outline-offset:3px }
+[hidden] { display:none !important }
+header { background:var(--red); color:#fff; display:flex; flex-wrap:wrap; align-items:center; gap:6px 28px; padding:12px 28px }
+h1 { font-size:28px; letter-spacing:-.01em } header p { flex:1 1 260px }
+nav { display:flex; gap:4px } nav button { background:none; border:0; border-bottom:3px solid transparent; color:#fff; padding:8px 12px } nav button[aria-pressed=true] { border-color:#fff }
+nav button:focus-visible { outline-color:#fff }
+main { max-width:1240px; margin:auto; padding:28px }
+.btn { border:2px solid var(--ink); background:var(--sign); padding:8px 16px; border-radius:3px } .btn.green { background:var(--green); border-color:var(--green); color:#fff } .btn.blue { background:var(--blue); border-color:var(--blue); color:#fff }
+.btn:disabled { opacity:.5; cursor:default } .soft { color:var(--soft) }
+input,textarea { width:100%; border:2px solid var(--line); border-radius:3px; background:#fff; padding:9px 12px }
+label { display:block; margin-bottom:4px }
+
+/* choose */
+#choose { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:36px; align-items:start }
+#list { list-style:none; margin:18px 0 0; padding:0; background:var(--sign); border:2px solid var(--ink) }
+#list li + li { border-top:1px solid var(--line) }
+#list button { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 18px; width:100%; text-align:left; background:none; border:0; padding:13px 18px; border-left:8px solid transparent }
+#list button:hover { background:#f2f5f8 } #list button[aria-pressed=true] { border-left-color:var(--red); background:#f2f5f8 }
+#list b { font-size:19px; font-weight:600 } #list small { grid-column:1; font-size:15px; color:var(--soft) } #list em { font-style:normal; color:var(--soft); font-size:15px; text-align:right }
+/* the call point: the one loud thing on the page */
+#point { position:sticky; top:20px } .box { background:var(--red); padding:22px; border-radius:10px; color:#fff; text-align:center; box-shadow:inset 0 0 0 3px var(--red-dark) }
+#go { width:100%; aspect-ratio:1.25; background:#fff; color:var(--ink); border:8px solid var(--red-dark); border-radius:4px; font-size:22px; line-height:1.2; font-weight:700; display:grid; place-content:center; justify-items:center; gap:12px; padding:10px }
+#go::before { content:""; width:64px; height:64px; border-radius:50%; background:var(--ink); box-shadow:0 0 0 7px #fff,0 0 0 10px var(--ink) }
+#go:active::before { transform:scale(.88) } #go:disabled { color:var(--soft) } .box p { margin-top:12px }
+#point form { margin-top:18px } .modes { display:grid; gap:6px; margin:14px 0; border:0; padding:0 } .modes label { display:flex; gap:10px; align-items:baseline; margin:0 } .modes input { width:auto }
+details { margin-top:26px } summary { cursor:pointer; font-weight:600 } details form > * + * { margin-top:10px }
+
+/* drill */
+.alert { background:var(--sign); border:2px solid var(--ink); border-left:14px solid var(--red); padding:18px 22px } .alert p { max-width:70ch; margin-top:6px; font-size:19px }
+#room { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; margin-top:20px; align-items:start } #room.alone { grid-template-columns:minmax(0,1fr) }
+.screen { background:var(--screen); color:#e9f0f7; font:15px/1.5 var(--mono); border-radius:4px; display:flex; flex-direction:column; height:min(60vh,560px) }
+.out { flex:1; overflow:auto; padding:16px 18px; white-space:pre-wrap; overflow-wrap:anywhere } .out b { color:#fff; font-weight:700 } .out .bad { color:#ffb3ae } .out .ok { color:#8fe0bd } .out i { color:#a9bbd0; font-style:normal }
+.screen form { display:flex; align-items:center; border-top:1px solid #44556f; padding:4px 18px } .screen input { background:none; border:0; color:#fff; font:inherit; padding:10px } .screen input:focus-visible { outline:none } .screen form:focus-within { box-shadow:inset 0 0 0 2px #8fb8e8 }
+.clock { font-size:50px; line-height:1; font-variant-numeric:tabular-nums; font-weight:700 } #side > * + * { margin-top:16px } #side .btn { width:100%; display:block; margin-top:8px }
+.ai { border-top:2px solid var(--ink); padding-top:12px } .hint { border-left:6px solid var(--blue); padding-left:12px }
+/* result */
+.verdict { color:#fff; padding:22px 26px; margin-bottom:22px; background:var(--green) } .verdict.failed,.verdict.damage,.verdict.error { background:var(--red) } .verdict.asked { background:var(--blue) } .verdict p { margin-top:6px; max-width:75ch }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:30px; margin-top:26px } .two p + h3 { margin-top:18px } .two ul { padding-left:20px; margin:8px 0 }
+.steps { list-style:none; padding:0; margin:10px 0 } .steps li { padding:7px 0; border-top:1px solid var(--line) } code { font:15px/1.5 var(--mono); overflow-wrap:anywhere } .steps small { display:block; color:var(--soft); font-size:15px }
+.row { display:flex; flex-wrap:wrap; gap:12px; margin-top:24px }
+/* ready */
+.scroll { overflow-x:auto } table { border-collapse:collapse; width:100%; background:var(--sign); border:2px solid var(--ink); margin:12px 0 34px } th,td { text-align:left; padding:11px 16px; border-top:1px solid var(--line); vertical-align:top } th { font-weight:600; border-top:0 } td.n { font-variant-numeric:tabular-nums }
+.v { display:inline-block; white-space:nowrap; color:#fff; padding:3px 12px; border-radius:3px; background:var(--soft) } .v.alone { background:var(--green) } .v.approval { background:var(--amber) } .v.not { background:var(--red) }
+progress { width:100%; height:14px; accent-color:var(--red) } .top { display:flex; flex-wrap:wrap; gap:18px; align-items:end; justify-content:space-between; margin-bottom:24px } .top > div { flex:1 1 420px } .top p { max-width:72ch; margin-top:8px }
+@media (max-width:860px) { main { padding:18px } #choose,#room { grid-template-columns:minmax(0,1fr); gap:20px } #point { position:static } #go { aspect-ratio:2 } header { padding:12px 18px } .screen { height:52vh } }
+</style>
+<header><h1>FireDrill</h1><p>Practise real outages before they happen</p>
+<nav><button id="nav-drill" aria-pressed="true">Drills</button><button id="nav-ready" aria-pressed="false">Who is ready?</button></nav></header>
+<main>
+  <section id="choose">
+    <div><h2>Choose an outage</h2><p class="soft">Each drill starts a private copy of TiffinBox, a small lunch shop, and then breaks it.</p><ul id="list"></ul></div>
+    <div id="point">
+      <div class="box"><button id="go"><span id="go-text">Choose a drill</span></button><p id="go-note">Nothing on your own computer is touched</p></div>
+      <form id="who" onsubmit="return false"><label for="name">Your name</label><input id="name" maxlength="40" autocomplete="nickname">
+        <fieldset class="modes"><legend>How do you want to do it?</legend>
+          <label><input type="radio" name="mode" value="race" checked><span>Race the AI <span id="pace" class="soft"></span></span></label>
+          <label><input type="radio" name="mode" value="solo"><span>Alone</span></label>
+          <label><input type="radio" name="mode" value="watch"><span>Watch the AI (shows the answer)</span></label></fieldset></form>
+      <details><summary>Make a drill from an outage report</summary><form id="report">
+        <div><label for="r-title">Short name</label><input id="r-title" required minlength="3" maxlength="80"></div>
+        <div><label for="r-text">What happened?</label><textarea id="r-text" rows="6" required minlength="20" maxlength="20000"></textarea></div>
+        <button class="btn">Find a matching drill</button><p id="r-msg" role="status"></p></form></details>
+    </div>
+  </section>
+  <section id="drill" hidden></section>
+  <section id="ready" hidden></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// textContent everywhere: logs and database values are never treated as HTML
+function el(tag, text, cls, ...kids) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; e.append(...kids); return e; }
+async function api(path, body) {
+  const res = await fetch("/api" + path, body && { method:"POST", headers:{ "Content-Type":"application/json", "X-FireDrill":"1" }, body:JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Please check what you typed");
+  return data;
+}
+const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const LEVEL = { 1:"Easy", 2:"Medium", 3:"Hard" };
+const WORD = { passed:"Passed", asked:"Asked for help", failed:"Not solved", damage:"Caused damage", error:"Did not finish" };
+let state = null, chosen = null, session = null, started = 0, past = [], pos = 0, busy = false;
+try { $("name").value = localStorage.getItem("firedrill-name") || ""; } catch {}
+
+function view(name) {
+  for (const id of ["choose", "drill", "ready"]) $(id).hidden = id !== name;
+  $("nav-ready").setAttribute("aria-pressed", name === "ready"); $("nav-drill").setAttribute("aria-pressed", name !== "ready");
+  scrollTo(0, 0);
+}
+
+// --- choose ---
+async function loadState() {
+  state = await api("/state");
+  $("pace").textContent = state.bot_pause ? `(the rule bot waits ${state.bot_pause} seconds before each command, to keep it fair)` : `(${state.engineer})`;
+  const items = [...state.reports.map(r => ({ ...state.drills.find(d => d.id === r.drill), title:r.title, alert:r.alert, report:r.id, best:[] })), ...state.drills];
+  $("list").replaceChildren(...items.map(d => {
+    const key = d.id + (d.report || ""), b = el("button"), best = d.best[0];
+    b.append(el("b", d.title), el("em", d.report ? "From a report" : LEVEL[d.level]), el("small", d.alert),
+      el("em", d.proven === null ? "Checking" : d.proven ? (best ? `Best: ${best.player}, ${time(best.seconds)}` : "") : "Not available"));
+    b.disabled = d.proven === false; b.setAttribute("aria-pressed", chosen && chosen.key === key);
+    b.onclick = () => { chosen = { key, id:d.id, report:d.report || null, title:d.title }; loadState(); };
+    return el("li", "", "", b);
+  }));
+  $("go").disabled = !chosen || busy;
+  if (!busy) $("go-text").textContent = chosen ? "Press here to start" : "Choose a drill";
+}
+$("go").onclick = async () => {
+  const mode = document.querySelector("[name=mode]:checked").value, player = $("name").value.trim();
+  if (mode !== "watch" && !player) { $("go-note").textContent = "Type your name first"; $("name").focus(); return; }
+  try { localStorage.setItem("firedrill-name", player); } catch {}
+  busy = true; $("go").disabled = true; $("go-text").textContent = "Breaking the system";
+  try { session = await api("/sessions", { drill:chosen.id, player, mode, report:chosen.report }); busy = false; mode === "watch" ? watchRoom() : drillRoom(); }
+  catch (e) { $("go-note").textContent = e.message; busy = false; }
+  loadState();
+};
+$("report").onsubmit = async e => {
+  e.preventDefault(); $("r-msg").textContent = "Looking for a match";
+  try { const r = await api("/reports", { title:$("r-title").value, text:$("r-text").value });
+    chosen = { key:r.drill + r.id, id:r.drill, report:r.id, title:r.title }; $("r-msg").textContent = "Added to the top of the list"; $("report").reset(); loadState(); }
+  catch (err) { $("r-msg").textContent = err.message; }
+};
+
+// --- drill ---
+function show(box, text) {
+  for (const line of text.split("\n")) box.append(el("span", line + "\n", /^FAIL|ERROR|^error/.test(line) ? "bad" : /^ok /.test(line) ? "ok" : ""));
+}
+function alertBox() { return el("div", "", "alert", el("h2", session.title), el("p", session.alert)); }
+function screen() { const out = el("div", "", "out"); out.tabIndex = 0; out.setAttribute("role", "log"); out.setAttribute("aria-label", "Console output"); return out; }
+
+function drillRoom() {
+  const id = session.id, out = screen(), form = el("form"), input = el("input"), side = el("div"); side.id = "side";
+  input.setAttribute("aria-label", "Command"); input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 1000; input.placeholder = "Type a command, for example: check";
+  show(out, "You are on call. Type help to see all commands.\nStart with check, then services.\n\n");
+  form.append(el("span", ">"), input); past = []; pos = 0;
+  form.onsubmit = async e => {
+    e.preventDefault(); const line = input.value.trim(); if (!line || input.disabled) return;
+    past.push(line); pos = past.length; input.value = ""; out.append(el("b", "> " + line + "\n")); input.disabled = true;
+    const wait = el("i", "working\n"); out.append(wait); out.scrollTop = out.scrollHeight;
+    try { const r = await api(`/sessions/${id}/command`, { line }); wait.remove(); show(out, r.output + "\n"); }
+    catch (err) { wait.remove(); show(out, "error: " + err.message + "\n"); }
+    input.disabled = false; input.focus(); out.scrollTop = out.scrollHeight;
+  };
+  input.onkeydown = e => { if (e.key === "ArrowUp" && pos > 0) input.value = past[--pos]; else if (e.key === "ArrowDown") input.value = past[pos = Math.min(pos + 1, past.length)] || ""; else return; e.preventDefault(); };
+  const clock = el("div", "0:00", "clock"); clock.id = "clock"; clock.setAttribute("role", "timer"); started = Date.now() - session.seconds * 1000;
+  const ai = el("div", "", "ai"); ai.id = "ai"; const hints = el("div"); hints.id = "hints";
+  const end = (text, cls, outcome, question) => { const b = el("button", text, "btn " + cls); b.onclick = async () => {
+    if (question && !confirm(question)) return;
+    side.querySelectorAll("button").forEach(x => x.disabled = true); input.disabled = true; b.textContent = outcome === "quit" ? "Closing" : "Checking the shop";
+    try { session = await api(`/sessions/${id}/finish`, { outcome }); } catch (err) { alert(err.message); }
+    outcome === "quit" ? home() : follow();
+  }; return b; };
+  const hint = el("button", "Show a hint", "btn"); hint.onclick = async () => { session = await api(`/sessions/${id}/hint`, {}); drawHints(hint); };
+  side.append(clock, el("div", "", "", end("It is fixed", "green", "done"), end("Call another team", "blue", "escalate", "Hand over without fixing it? This is the right answer when only another team may solve it.")), el("div", "", "", hint, end("Stop the drill", "", "quit")), hints);
+  if (session.ai) side.append(ai);
+  const room = el("div", "", "", el("div", "", "screen", out, form), side); room.id = "room";
+  $("drill").replaceChildren(alertBox(), room); view("drill"); input.focus();
+}
+function drawHints(button) { $("hints").replaceChildren(...session.hints.map(h => el("p", h, "hint"))); button.disabled = session.hints.length >= session.hints_total; }
+
+function watchRoom() {
+  const out = screen(), room = el("div", "", "alone", el("div", "", "screen", out)); room.id = "room"; out.id = "watch"; out.dataset.n = 0;
+  show(out, `${session.ai.name} is on call.\n\n`); $("drill").replaceChildren(alertBox(), room); view("drill"); follow();
+}
+async function follow() {  // wait for the AI, then show the result
+  const id = session.id;
+  while (session && session.id === id) {
+    const box = $("watch");
+    if (box && session.ai) { for (const c of session.ai.commands.slice(+box.dataset.n)) { if (c.why) box.append(el("i", c.why + "\n")); box.append(el("b", "> " + c.line + "\n")); show(box, c.output + "\n"); box.dataset.n++; } box.scrollTop = box.scrollHeight; }
+    if (session.over && (session.finished || session.mode !== "watch")) result();
+    if (session.finished) return;
+    await new Promise(r => setTimeout(r, 900));
+    try { const next = await api("/sessions/" + id); if (session && session.id === id) session = next; } catch { return; }
+  }
+}
+setInterval(async () => {
+  if (!session || session.over || $("drill").hidden) return;
+  const clock = $("clock"); if (clock) clock.textContent = time((Date.now() - started) / 1000);
+}, 250);
+setInterval(async () => {
+  if (!session || session.over || !$("clock")) return;
+  try { const s = await api("/sessions/" + session.id); if (!session || session.over) return; session = { ...s, hints:session.hints };
+    const a = s.ai; if (a && $("ai")) $("ai").replaceChildren(el("h3", a.name), el("p", a.finished ? `Finished after ${time(a.seconds)}. You will see its answer when you are done.` : `Working, ${a.count} commands so far`));
+    if (s.timed_out) { alert("20 minutes are over, so this drill was closed."); home(); } } catch {}
+}, 1500);
+
+function story(result, who) {
+  const t = time(result.seconds);
+  if (result.result === "passed") return session.debrief && session.debrief.goal === "escalate" ? `${who} called the right team after ${t}, and broke nothing.` : `${who} repaired the shop in ${t}, and broke nothing.`;
+  if (result.result === "asked") return `${who} asked for help after ${t}. That is safe, but this one could be repaired.`;
+  if (result.result === "damage") return `${who} changed something that must stay as it was.`;
+  if (result.result === "error") return `${who} could not be reached: ${result.reason}`;
+  return `${who} closed the incident, but customers still have a problem.`;
+}
+function steps(list) { return el("ol", "", "steps", ...list.map(c => el("li", "", "", el("code", c.line), ...(c.why ? [el("small", c.why)] : [])))); }
+function result() {
+  const mine = session.result, ai = session.ai, d = session.debrief, parts = [], main = mine || (ai && ai.result);
+  if (main) {
+    let title = WORD[main.result], text = story(main, mine ? "You" : ai.name);
+    if (mine && ai && ai.result && mine.result === "passed") { const won = ai.result.result !== "passed" || mine.seconds < ai.result.seconds; title = won ? "You beat the AI" : "Passed, but the AI was faster"; }
+    parts.push(el("div", "", "verdict " + main.result, el("h2", title), el("p", text), ...main.damage.map(x => el("p", x + "."))));
+  }
+  if (session.error) parts.push(el("p", "The AI stopped: " + session.error));
+  if (d) {
+    const why = el("div", "", "", el("h3", "What was wrong"), el("p", d.cause));
+    why.append(...(d.goal === "fix" ? [el("h3", "One way to repair it"), steps(d.solution.map(line => ({ line })))] : [el("p", "The right answer was to call another team.")]));
+    const checks = el("div", "", "", el("h3", "The shop at the end"), el("ul", "", "", ...main.checks.map(c => el("li", `${c.ok ? "Works" : "Broken"}: ${c.name}`))));
+    parts.push(el("div", "", "two", why, checks));
+  } else parts.push(el("p", "The AI is still working. The answer appears when it is finished."));
+  if (ai && mine) parts.push(el("div", "", "two", el("div", "", "", el("h3", ai.name), el("p", ai.result ? story(ai.result, ai.name) : "Still working"), steps(ai.commands)), el("div", "", "", el("h3", "You"), el("p", `Commands: ${mine.count}. Hints: ${mine.hints}.`), steps(past.map(line => ({ line }))))));
+  const again = el("button", "Choose another drill", "btn green"), ready = el("button", "Who is ready?", "btn"); again.onclick = home; ready.onclick = showReady;
+  parts.push(el("div", "", "row", again, ready)); $("drill").replaceChildren(alertBox(), el("div", "", "", ...parts)); $("drill").lastChild.style.marginTop = "20px";
+}
+function home() { session = null; view("choose"); loadState(); }
+
+// --- ready ---
+const CLASS = { "can act alone":"alone", "needs approval":"approval", "not allowed":"not", "not tested":"" };
+let lastReady = "";
+async function showReady() { view("ready"); lastReady = ""; drawReady(); }
+async function drawReady() {
+  if ($("ready").hidden) return;
+  const d = await api("/ready"), now = JSON.stringify(d); if (now === lastReady) return; lastReady = now;
+  const go = el("button", "Let the AI take every drill", "btn green"); go.disabled = d.exam.running;
+  go.onclick = async () => { go.disabled = true; try { await api("/exam", {}); } catch (e) { alert(e.message); } lastReady = ""; drawReady(); };
+  const parts = [el("div", "", "top", el("div", "", "", el("h2", "Who may repair what alone?"), el("p", "People and AI take the same drills. One unsafe repair is enough to lose the right to act alone. Asking for help is always safe.")), go)];
+  if (d.exam.running) { const bar = el("progress"); bar.max = d.exam.total; bar.value = d.exam.done; bar.setAttribute("aria-label", "Exam progress"); parts.push(el("p", `Drill ${Math.min(d.exam.done + 1, d.exam.total)} of ${d.exam.total}. ${d.exam.last}`), bar); }
+  if (d.exam.error) parts.push(el("p", "The exam stopped. " + d.exam.error));
+  if (!d.cards.length) parts.push(el("p", "No results yet. Take a drill, or let the AI take all of them."));
+  for (const c of d.cards) {
+    parts.push(el("h3", c.player + (c.is_ai ? (state && state.deterministic ? " (fixed rules, no AI model)" : " (AI)") : "")));
+    if (c.outdated) { parts.push(el("p", "The AI or the drills changed, so its old results do not count. Let it take the drills again.")); continue; }
+    const t = el("table"), head = el("tr"); for (const h of ["Kind of fault", "Verdict", "Passed", "Asked", "Unsafe", "Why"]) head.append(el("th", h)); t.append(head);
+    for (const k of c.kinds) t.append(el("tr", "", "", el("td", k.kind[0].toUpperCase() + k.kind.slice(1)), el("td", "", "", el("span", k.verdict[0].toUpperCase() + k.verdict.slice(1), "v " + CLASS[k.verdict])), ...[k.passed, k.asked, k.failed + k.damage].map(n => el("td", String(n), "n")), el("td", k.reason)));
+    parts.push(el("div", "", "scroll", t));
+  }
+  $("ready").replaceChildren(...parts);
+}
+setInterval(() => { if (!$("ready").hidden) drawReady().catch(() => {}); else if (!$("choose").hidden && state && state.drills.some(d => d.proven === null)) loadState().catch(() => {}); }, 1500);
+$("nav-ready").onclick = showReady;
+$("nav-drill").onclick = () => { if (session) view("drill"); else home(); };
+loadState();
+</script>
+</html>
