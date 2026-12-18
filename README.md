@@ -2,6 +2,8 @@
 
 Practise real outages before they happen. People and AI agents take the same test, and the result shows who may repair what alone.
 
+**[Open the demo](https://hemashree725.github.io/FireDrill/demo.html)** in your browser. It replays recorded runs. To play yourself, run the app on your computer.
+
 ![A drill](docs/console.png)
 
 ## The problem
@@ -43,7 +45,7 @@ Open http://127.0.0.1:8100.
 
 ### Use an LLM
 
-Copy `.env.example` to `.env`, add your model and key, and start again. `python main.py exam` lets the model take every drill twice. A free key allows few calls, so this can take long or hit a daily limit.
+Copy `.env.example` to `.env`, add your model and key, and start again. `python main.py exam` lets the model take every drill twice and saves the result in `results/`. On Windows you can double-click `ai_exam.bat`. If a free key reaches its limit, finished drills are kept, and the same command continues later.
 
 ## How it works
 
@@ -65,6 +67,7 @@ flowchart LR
 | `fd/checks.py` | Does the shop work, and was anything harmed? |
 | `fd/agent.py` | The AI engineer (LangGraph), with an LLM or with fixed rules |
 | `fd/store.py` | Results in SQLite, and the verdicts |
+| `make_demo.py` | Records real runs for the demo page |
 | `grading.yaml` | The limits for each verdict |
 
 **Every drill is proven.** `python main.py prove` breaks each copy, checks that customers notice, runs the official solution and checks the result. Drills that fail are switched off.
@@ -83,7 +86,7 @@ flowchart LR
 | Data | Needs approval, 1 of 3, asked for help on 2 |
 | Traps | 2 of 2 |
 
-No LLM result is published yet.
+Every exam writes its own file in [`results/`](results). A model that has no file there has not been tested.
 
 ## Safety
 

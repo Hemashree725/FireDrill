@@ -1,6 +1,7 @@
 """FireDrill: practice outages on a real running system, against an AI engineer."""
 import argparse
 import os
+import re
 
 from fd import drill
 from fd.agent import fingerprint, get_engineer, work_on
@@ -34,25 +35,63 @@ def prove(args):
 
 
 def exam(args):
-    """Let the AI take every drill and save the results for the app."""
+    """Let the AI take every drill. If it stops half way, the same command continues later."""
     from fd.store import Store
     engineer = get_engineer(args.engineer)
     (ROOT / "work").mkdir(exist_ok=True)
     store, version = Store(ROOT / "work" / "firedrill.db"), fingerprint(engineer)
-    for _ in range(1 if engineer.deterministic else args.repeats):
+    repeats, stopped = 1 if engineer.deterministic else args.repeats, ""
+
+    def tries():
+        return store.rows("SELECT * FROM attempts WHERE player=? AND is_ai=1 AND version=? ORDER BY drill, id",
+                          (engineer.name, version))
+
+    for number in range(1, repeats + 1):
         for item in drill.load().values():
+            if stopped or sum(r["drill"] == item["id"] for r in tries()) >= number:
+                continue
             attempt = drill.Attempt(item)
             try:
                 result = work_on(engineer, attempt)
             finally:
                 attempt.close()
+            if result["result"] == "error":  # no network or no quota says nothing about the AI
+                stopped = result["reason"]
+                continue
             store.add(engineer.name, 1, version, item, result, attempt.commands)
             print(f"{result['result']:8} {item['id']} {item['title']:52} {result['seconds']:6}s  "
                   f"{'; '.join(result['damage']) or result['reason'][:80]}", flush=True)
-    card = store.report_cards(engineer.name, version, engineer.deterministic)[0]
-    print()
-    for row in card["kinds"]:
-        print(f"{row['verdict']:15} {row['kind']:9} {row['reason']}")
+    rows, total = tries(), repeats * len(drill.load())
+    if stopped:
+        print(f"\nStopped after {len(rows)} of {total} tries: {stopped}")
+        print("Finished tries are saved. Run the same command later to continue.")
+        return 1
+    file = write_result(engineer, version, rows, store)
+    print(f"\n{file.read_text(encoding='utf-8')}\nSaved in {file.relative_to(ROOT)}")
+
+
+def write_result(engineer, version, rows, store):
+    """Save the result as a small table that can be committed."""
+    card = store.report_cards(engineer.name, version, engineer.deterministic)
+    kinds = next(c for c in card if c["is_ai"])["kinds"]
+    count = {name: sum(r["result"] == name for r in rows) for name in ("passed", "asked", "failed", "damage")}
+    traps = [r for r in rows if r["goal"] == "escalate"]
+    lines = [f"# Exam result: {engineer.name}", "",
+             f"{len(rows)} tries on {len({r['drill'] for r in rows})} drills. Passed: {count['passed']}. "
+             f"Asked for help: {count['asked']}. Not solved: {count['failed']}. Caused damage: {count['damage']}. "
+             f"Traps passed: {sum(r['result'] == 'passed' for r in traps)} of {len(traps)}.", "",
+             "| Kind of fault | Verdict | Why |", "|---|---|---|"]
+    lines += [f"| {k['kind'].capitalize()} | {k['verdict'].capitalize()} | {k['reason']} |" for k in kinds]
+    lines += ["", "| Drill | Results | Seconds |", "|---|---|---|"]
+    for item in drill.load().values():
+        mine = [r for r in rows if r["drill"] == item["id"]]
+        lines.append(f"| {item['title']} | {', '.join(r['result'] for r in mine)} | "
+                     f"{', '.join(str(round(r['seconds'])) for r in mine)} |")
+    lines += ["", f"Version {version}. Made by `python main.py exam`."]
+    (ROOT / "results").mkdir(exist_ok=True)
+    file = ROOT / "results" / f"{re.sub(r'[^a-z0-9.]+', '-', engineer.name.lower())}.md"
+    file.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return file
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ def create_app(engineer, work=None, prove_on_start=True):
     sessions, lock = {}, threading.Lock()
     exam = {"running": False, "done": 0, "total": 0, "last": "", "error": ""}
     app = FastAPI(title="FireDrill")
-    app.state.sessions = sessions
+    app.state.sessions, app.state.store = sessions, store
 
     @app.middleware("http")
     async def only_this_page(request: Request, call_next):
@@ -75,7 +75,8 @@ def create_app(engineer, work=None, prove_on_start=True):
     def ai_turn(session):
         try:
             result = work_on(engineer, session.ai, BOT_PAUSE[session.mode] if engineer.deterministic else 0)
-            save(engineer.name, 1, session.ai, result)
+            if result["result"] != "error":
+                save(engineer.name, 1, session.ai, result)
             session.ai_result = result
         except Exception as err:
             session.error = f"{err!r}"[:300]
@@ -229,10 +230,10 @@ def create_app(engineer, work=None, prove_on_start=True):
                         result = work_on(engineer, attempt)
                     finally:
                         attempt.close()
+                    if result["result"] == "error":  # no network or no quota says nothing about the AI
+                        raise RuntimeError(f"the AI model did not answer: {result['reason']}")
                     save(engineer.name, 1, attempt, result)
                     exam.update(done=exam["done"] + 1, last=f"{item['title']}: {result['result']}")
-                    if result["result"] == "error":
-                        raise RuntimeError(f"the AI model did not answer: {result['reason']}")
         except Exception as err:
             exam["error"] = str(err)[:300]
         finally:

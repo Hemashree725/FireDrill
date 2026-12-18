@@ -242,3 +242,26 @@ def test_healthy_shop_passes_every_check(attempt):
     a = attempt("d01")
     a.run("start pricing")
     assert all(r["ok"] for r in checks.customer_checks(a.world))
+
+
+def test_exam_continues_where_it_stopped(monkeypatch, tmp_path, capsys):
+    import argparse
+    import main
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    monkeypatch.setattr(drill, "load", lambda: {"d01": DRILLS["d01"]})
+    good = (("run_command", {"command": "start pricing", "why": ""}), ("close_incident", {"summary": ""}))
+    args = argparse.Namespace(engineer="llm", repeats=2)
+    monkeypatch.setattr(main, "get_engineer", lambda kind: fake_llm(*good))  # no answers left for the second try
+    assert main.exam(args) == 1 and "Stopped after 1 of 2" in capsys.readouterr().out
+    assert not (tmp_path / "results").exists()
+    assert main.exam(args) is None and "Passed: 2" in (tmp_path / "results" / "test-model.md").read_text()
+
+
+def test_failed_calls_of_older_versions_are_removed(tmp_path):
+    from fd.store import Store
+    store = Store(tmp_path / "x.db")
+    result = {"seconds": 1, "count": 1, "hints": 0}
+    for name in ("error", "passed"):
+        store.add("model", 1, "v1", DRILLS["d01"], {**result, "result": name}, [])
+    store.db.close()
+    assert [r["result"] for r in Store(tmp_path / "x.db").rows("SELECT result FROM attempts")] == ["passed"]

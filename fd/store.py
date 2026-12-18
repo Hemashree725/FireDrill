@@ -63,6 +63,8 @@ class Store:
         self.lock = threading.Lock()
         with self.lock, self.db:
             self.db.executescript(SCHEMA)
+            # older versions saved calls that never reached the model. They say nothing about the AI
+            self.db.execute("DELETE FROM attempts WHERE result='error'")
 
     def rows(self, query, args=()):
         with self.lock:
