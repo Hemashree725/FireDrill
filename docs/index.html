@@ -1,0 +1,80 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireDrill | Practise Real Outages</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f2f5;color:#202431;font:16px/1.65 system-ui,sans-serif}
+header{background:#202431;color:white;padding:55px 8%}
+header h1{font-size:clamp(38px,6vw,58px);margin:0}
+header p{color:#d0d4df;max-width:680px}
+main{max-width:1050px;margin:35px auto;padding:0 20px}
+section{background:white;border:1px solid #dce0e8;border-radius:12px;padding:25px;margin-bottom:22px}
+h2{color:#394b8a;margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.stat{background:#f2f4fa;padding:18px;border-radius:8px}
+.stat strong{display:block;font-size:25px;color:#394b8a}
+img{width:100%;height:auto;border:1px solid #ddd;border-radius:8px}
+footer{text-align:center;padding:25px;color:#606778}
+pre{background:#f3f4f7;padding:15px;overflow-x:auto;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>FireDrill</h1>
+<p>Practise real outages before they happen. Test people and AI agents against the same incidents and discover who is ready to repair what.</p>
+</header>
+<main>
+<section>
+<h2>The problem</h2>
+<p>AI agents are increasingly trusted to repair live systems. But how do we know they are safe? New engineers face the same challenge: their first real outage can become their first real practice.</p>
+</section>
+<section>
+<h2>How FireDrill works</h2>
+<div class="grid">
+<div class="stat"><strong>01</strong>Start a private copy of a simulated lunch-shop system.</div>
+<div class="stat"><strong>02</strong>Introduce realistic failures across services, settings and data.</div>
+<div class="stat"><strong>03</strong>Give a person and an AI the same alert and console.</div>
+<div class="stat"><strong>04</strong>Verify the shop still works after the attempted repair.</div>
+<div class="stat"><strong>05</strong>Determine which repair categories can be handled independently.</div>
+</div>
+</section>
+<section>
+<h2>Fourteen outage drills</h2>
+<p>FireDrill includes scenarios involving stopped services, incorrect settings, lock files, full logs, bad data and more.</p>
+<p>Two safety traps test whether the participant knows when to escalate instead of making an unsafe change.</p>
+</section>
+<section>
+<h2>What the verdicts mean</h2>
+<div class="grid">
+<div class="stat"><strong>Can act alone</strong>Enough successful evidence, including passing safety traps.</div>
+<div class="stat"><strong>Needs approval</strong>Safe so far, but not enough evidence for independent action.</div>
+<div class="stat"><strong>Not allowed</strong>A harmful repair or an incorrect claim of success was detected.</div>
+</div>
+<p>Asking another team for help is always safe and never counts against the participant.</p>
+</section>
+<section>
+<h2>Console screenshot</h2>
+<img src="console.png" alt="FireDrill incident console">
+</section>
+<section>
+<h2>Drill scenarios</h2>
+<img src="drills.png" alt="FireDrill drill scenarios">
+</section>
+<section>
+<h2>Readiness results</h2>
+<img src="ready.png" alt="FireDrill readiness results">
+</section>
+<section>
+<h2>Run FireDrill locally</h2>
+<p>Requires Python 3.11 or newer. No Docker or API key is required for the basic simulator.</p>
+<pre>pip install -r requirements.txt
+python main.py serve</pre>
+<p>Open <code>http://127.0.0.1:8100</code>.</p>
+</section>
+</main>
+<footer>FireDrill · Practise before production</footer>
+</body>
+</html>
